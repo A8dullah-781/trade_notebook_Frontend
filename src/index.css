@@ -1,0 +1,49 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --color-ink: #14141f;
+  --color-brand: #4f31e0;
+  --color-sun: #ffe27a;
+  --color-mint: #c8f2dc;
+  --color-blush: #ffd2d2;
+  --color-lilac: #d9d3fb;
+  --color-mist: #f3f4fa;
+}
+
+body {
+  background: var(--color-mist);
+  color: var(--color-ink);
+}
+
+/* slim rounded scrollbars everywhere, no arrows */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(20 20 31 / 0.3) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(20 20 31 / 0.25);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(20 20 31 / 0.45);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-button,
+::-webkit-resizer {
+  display: none;
+}
+
+textarea {
+  resize: none;
+}
