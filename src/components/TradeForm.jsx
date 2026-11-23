@@ -9,6 +9,8 @@ import TimezonePicker from "./TimezonePicker";
 import StrategyPicker from "./StrategyPicker";
 import Field from "./ui/Field";
 import Button from "./ui/Button";
+import DateTimePicker from "./DateTimePicker";
+
 
 const box = "w-full rounded-2xl border-2 border-ink bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-brand";
 const label = "mb-1 block text-xs font-bold uppercase tracking-wide text-ink/60";
@@ -117,6 +119,7 @@ export default function TradeForm({ mode = "create", initial = EMPTY, tradeId })
     e.preventDefault();
     setError("");
     if (!pair) return setError("Pick a pair from the list");
+    if (!f.entry_time || !f.exit_time) return setError("Pick the entry and exit time");
     if (!strategyId) return setError("Pick a strategy");
     if (tzMode === "other" && !otherTz) return setError("Pick a timezone from the list");
     setBusy(true);
@@ -169,8 +172,8 @@ export default function TradeForm({ mode = "create", initial = EMPTY, tradeId })
             <span className={label}>Direction</span>
             <Toggle value={direction} onChange={setDirection} options={[["long", "Long"], ["short", "Short"]]} />
           </div>
-          <Field label="Entry time" type="datetime-local" value={f.entry_time} onChange={set("entry_time")} required />
-          <Field label="Exit time" type="datetime-local" value={f.exit_time} onChange={set("exit_time")} required />
+          <DateTimePicker label="Entry time" value={f.entry_time} onChange={(v) => setF((s) => ({ ...s, entry_time: v }))} />
+<DateTimePicker label="Exit time" value={f.exit_time} onChange={(v) => setF((s) => ({ ...s, exit_time: v }))} />
         </div>
 
         <div className="mb-4 rounded-2xl border-2 border-dashed border-ink bg-mist p-4">

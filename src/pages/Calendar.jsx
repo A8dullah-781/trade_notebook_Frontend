@@ -139,7 +139,7 @@ export default function Calendar() {
       <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button onClick={() => shift(-1)} className="grid h-10 w-10 place-items-center rounded-full border-2 border-ink font-bold">‹</button>
-          <h1 className="text-4xl font-extrabold">{monthDate.toFormat("LLLL yyyy")}</h1>
+          <h1 className="text-2xl font-extrabold sm:text-4xl">{monthDate.toFormat("LLLL yyyy")}</h1>
           <button
             onClick={() => shift(1)}
             disabled={month >= nowMonth}

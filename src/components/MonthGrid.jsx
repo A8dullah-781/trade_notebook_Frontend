@@ -16,17 +16,19 @@ function tone(d) {
 
 const lift = "transition duration-150 hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#14141f]";
 
-// big: square cells (narrow screens) · fill: rows stretch to fit the parent, fonts scale with the cell height
-// showCount: also show "N trades" under the amount (fill mode)
+// big: square cells (Calendar page below laptop size) · fill: rows stretch to fit the parent (laptop and up)
+// showCount: also show "N trades" under the amount
 export default function MonthGrid({ month, days, selected, onSelect, todayDay = 99, big = false, fill = false, showCount = false }) {
   const first = DateTime.fromISO(`${month}-01`);
   const lead = first.weekday - 1; // Monday first
   const byDay = Object.fromEntries(days.map((d) => [dayNum(d), d]));
-  const shape = big ? "aspect-square" : fill ? "" : "h-14";
+  const shape = big ? "aspect-square" : fill ? "" : "h-12 sm:h-14";
 
-  const numCls = big ? "text-2xl" : "text-sm";
-  const dotCls = big ? "h-10 w-10 text-xl" : "h-6 w-6 text-xs";
-  const amtCls = big ? "text-base" : "text-[10px]";
+  const numCls = big ? "text-base sm:text-xl lg:text-2xl" : "text-sm";
+  const dotCls = big ? "h-7 w-7 text-sm sm:h-10 sm:w-10 sm:text-xl" : "h-6 w-6 text-xs";
+  const amtCls = big ? "text-[11px] sm:text-sm lg:text-base" : "text-[10px]";
+  const gap = big ? "gap-1.5 sm:gap-2.5" : "gap-1.5 sm:gap-2";
+  const hideSmall = fill ? "" : "hidden sm:block"; // amounts and counts need more room than a phone cell has
 
   const cells = [
     ...Array.from({ length: lead }, () => null),
@@ -60,19 +62,19 @@ export default function MonthGrid({ month, days, selected, onSelect, todayDay = 
   };
 
   const box = `${shape} flex min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 ${
-    fill ? "gap-[2%] p-0.5" : "gap-0.5 p-1.5"
+    fill ? "gap-[2%] p-0.5" : "gap-0.5 p-1 sm:p-1.5"
   } ${lift}`;
   const boxStyle = fill ? { containerType: "size" } : undefined;
 
   return (
     <div className={fill ? "flex h-full flex-col" : ""}>
-      <div className={`mb-2 grid shrink-0 grid-cols-7 text-center font-bold text-ink/60 ${big ? "gap-2.5 text-xs" : fill ? "gap-2 text-xs" : "gap-2 text-[10px]"}`}>
+      <div className={`mb-2 grid shrink-0 grid-cols-7 text-center font-bold text-ink/60 ${gap} ${big || fill ? "text-[10px] sm:text-xs" : "text-[10px]"}`}>
         {HEAD.map((h, i) => (
           <span key={h} className={i > 4 ? "text-ink/40" : ""}>{h}</span>
         ))}
       </div>
       <div
-        className={`grid grid-cols-7 ${big ? "gap-2.5" : "gap-2"} ${fill ? "min-h-0 flex-1" : ""}`}
+        className={`grid grid-cols-7 ${gap} ${fill ? "min-h-0 flex-1" : ""}`}
         style={fill ? { gridTemplateRows: `repeat(${weeks}, minmax(0, 1fr))` } : undefined}
       >
         {cells.map((n, i) => {
@@ -106,14 +108,14 @@ export default function MonthGrid({ month, days, selected, onSelect, todayDay = 
               {number(n, true)}
               <span
                 style={fill ? { fontSize: `clamp(9px, ${showCount ? 17 : 20}cqh, 14px)` } : undefined}
-                className={`block max-w-full truncate font-extrabold leading-tight ${fill ? "" : amtCls}`}
+                className={`max-w-full truncate font-extrabold leading-tight ${hideSmall || "block"} ${hideSmall ? "" : ""} ${fill ? "" : amtCls}`}
               >
                 {money(d.total)}
               </span>
               {(big || showCount) && count != null && (
                 <span
                   style={fill ? { fontSize: "clamp(8px, 13cqh, 12px)" } : undefined}
-                  className={`block leading-none font-bold opacity-70 ${fill ? "" : "text-[11px]"}`}
+                  className={`${hideSmall || "block"} font-bold leading-none opacity-70 ${fill ? "" : "text-[11px]"}`}
                 >
                   {count} {Number(count) === 1 ? "trade" : "trades"}
                 </span>

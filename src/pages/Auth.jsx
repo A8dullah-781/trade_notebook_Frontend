@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { GoogleLogin } from "@react-oauth/google";
-import { useAuth } from "../context/AuthContext.jsx";
-import { loginApi, signupApi, googleApi } from "../api/auth.js";
-import { browserTimezone } from "../utils/timezone.js";
+import { useAuth } from "../context/AuthContext";
+import { loginApi, signupApi, googleApi } from "../api/auth";
+import { browserTimezone } from "../utils/timezone";
 import AuthLayout from "../components/AuthLayout";
+import GoogleButton from "../components/GoogleButton";
 import Field from "../components/ui/Field";
 import Button from "../components/ui/Button";
+
+const round = "!rounded-xl"; // inputs on the auth screens are less round than the buttons
 
 export default function Auth({ mode }) {
   const isSignup = mode === "signup";
@@ -28,10 +30,10 @@ export default function Auth({ mode }) {
       if (isSignup) {
         const data = await signupApi({ ...form, timezone: browserTimezone() });
         if (data?.token) {
-  try { sessionStorage.setItem("justSignedUp", "1"); } catch { /* ignore */ }
-  await login(data.token);
-  navigate("/");
-} else {
+          try { sessionStorage.setItem("justSignedUp", "1"); } catch { /* ignore */ }
+          await login(data.token);
+          navigate("/");
+        } else {
           navigate("/login");
         }
       } else {
@@ -58,38 +60,58 @@ export default function Auth({ mode }) {
   };
 
   const tab = (active) =>
-    `flex-1 rounded-full py-2 text-center font-bold ${active ? "bg-ink text-white" : ""}`;
+    `flex-1 rounded-full py-2 text-center text-sm font-bold ${active ? "bg-ink text-white" : "text-ink"}`;
 
   return (
     <AuthLayout>
-      <div className="mb-6 flex rounded-full border-2 border-ink bg-mist p-1">
+      <div className="mb-5 flex rounded-full border-2 border-ink bg-mist p-1">
         <Link to="/login" className={tab(!isSignup)}>Log in</Link>
         <Link to="/signup" className={tab(isSignup)}>Sign up</Link>
       </div>
 
-      <h2 className="text-3xl font-extrabold">{isSignup ? "Start your notebook" : "Welcome back"}</h2>
-      <p className="mb-5 text-ink/60">{isSignup ? "Free. Takes under a minute." : "Log in to see your trades."}</p>
+      <h2 className="text-3xl font-extrabold tracking-tight">{isSignup ? "Start your notebook" : "Welcome back"}</h2>
+      <p className="mb-4 mt-0.5 text-sm text-ink/60">{isSignup ? "Free. Takes under a minute." : "Log in to see your trades."}</p>
 
-      <div className="mb-4 flex justify-center">
-        <GoogleLogin onSuccess={(r) => google(r.credential)} onError={() => setError("Google sign-in failed")} />
+      <GoogleButton onCredential={google} onError={() => setError("Google sign-in failed")} />
+
+      <div className="my-4 flex items-center gap-3 text-xs font-bold text-ink/60">
+        <span className="h-px flex-1 bg-ink/15" />
+        or
+        <span className="h-px flex-1 bg-ink/15" />
       </div>
-      <p className="mb-4 text-center text-sm text-ink/50">or</p>
 
       <form onSubmit={submit}>
-        {isSignup && <Field label="Name" value={form.name} onChange={set("name")} placeholder="Your name" required />}
-        <Field label="Email" type="email" value={form.email} onChange={set("email")} placeholder="you@email.com" required />
-        <Field label="Password" type="password" value={form.password} onChange={set("password")}
-          placeholder={isSignup ? "At least 8 characters" : "Your password"} required />
+        {isSignup && (
+          <Field label="Name" className={round} value={form.name} onChange={set("name")} placeholder="Your name" maxLength={50} required />
+        )}
+        <Field label="Email" className={round} type="email" value={form.email} onChange={set("email")} placeholder="you@email.com" required />
+        <Field
+          label="Password"
+          className={round}
+          type="password"
+          value={form.password}
+          onChange={set("password")}
+          placeholder={isSignup ? "At least 8 characters" : "Your password"}
+          required
+        />
 
         {!isSignup && (
           <div className="-mt-2 mb-4 text-right">
-            <Link to="/forgot" className="text-sm font-bold text-brand underline">Forgot password?</Link>
+            <Link to="/forgot" className="text-xs font-bold text-brand underline">Forgot password?</Link>
           </div>
         )}
 
         {error && <p className="mb-3 text-sm font-bold text-red-700">{error}</p>}
         <Button disabled={busy}>{busy ? "Please wait..." : isSignup ? "Create account" : "Log in"}</Button>
       </form>
+
+      <p className="mt-4 text-sm text-ink/60">
+        {isSignup ? (
+          <>Already have an account? <Link to="/login" className="font-bold text-brand underline">Log in</Link></>
+        ) : (
+          <>New here? <Link to="/signup" className="font-bold text-brand underline">Create an account</Link></>
+        )}
+      </p>
     </AuthLayout>
   );
 }

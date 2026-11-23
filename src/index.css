@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800;900&display=swap");
 @import "tailwindcss";
 
 @theme {
@@ -18,7 +18,9 @@ html {
 }
 
 body {
-  background: var(--color-mist);
+  background-color: var(--color-mist);
+  background-image: radial-gradient(circle, rgb(20 20 31 / 0.28) 1.5px, transparent 1.9px);
+  background-size: 24px 24px;
   color: var(--color-ink);
 }
 
@@ -60,10 +62,14 @@ textarea {
 }
 
 
-/* short screens (small laptops): scale everything down a bit more */
-@media (max-height: 820px) {
+/* short laptop screens: scale everything down a bit more */
+@media (min-width: 1024px) and (max-height: 820px) {
   html { font-size: 13px; }
 }
-@media (max-height: 700px) {
+@media (min-width: 1024px) and (max-height: 700px) {
   html { font-size: 12px; }
+}
+/* phones */
+@media (max-width: 640px) {
+  html { font-size: 15px; }
 }

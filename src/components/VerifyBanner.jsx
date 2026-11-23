@@ -27,7 +27,7 @@ export default function VerifyBanner() {
   };
 
   return (
-    <div className="mx-auto mt-3 flex w-[95%] items-center gap-3 rounded-2xl border-2 border-ink bg-sun px-4 py-2.5 text-sm font-bold shadow-[3px_3px_0_#14141f]">
+    <div className="mx-auto mt-3 flex w-[95%] flex-wrap items-center gap-3 rounded-2xl border-2 border-ink bg-sun px-4 py-2.5 text-sm font-bold shadow-[3px_3px_0_#14141f] sm:flex-nowrap">
       <span className="min-w-0 flex-1">
         Verify your email. Unverified accounts with no data are deleted after 30 days. We sent a link to {user.email}.
       </span>

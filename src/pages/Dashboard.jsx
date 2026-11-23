@@ -17,7 +17,7 @@ const LATEST = 12;
 
 // same column widths on every Latest trades row: pair | strategy | trend | R | P&L | badge
 const ROW =
-  "grid grid-cols-[minmax(8rem,10.5rem)_minmax(0,1fr)_3.5rem_4.5rem_7rem_6.5rem] items-center gap-3";
+  "grid grid-cols-[minmax(0,1fr)_3.5rem_5.5rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_3.5rem_5.5rem_6rem] md:grid-cols-[minmax(7.5rem,9rem)_minmax(0,1fr)_3rem_3.75rem_6rem_5.75rem] md:gap-3 2xl:grid-cols-[minmax(9rem,11rem)_minmax(0,1fr)_3.5rem_4.5rem_7rem_6.5rem]";
 
 // newest exit time first, newest id first when times are equal
 const newestFirst = (a, b) =>
@@ -40,7 +40,7 @@ function Donut({ score }) {
   const r = 52, c = 2 * Math.PI * r;
   const pct = score ?? 0;
   return (
-    <svg viewBox="0 0 120 120" className="aspect-square h-full max-h-44">
+    <svg viewBox="0 0 120 120" className="aspect-square h-36 lg:h-full lg:max-h-44">
       <circle cx="60" cy="60" r={r} fill="none" stroke="#eef0f8" strokeWidth="12" />
       <circle
         cx="60" cy="60" r={r} fill="none" stroke="#4f31e0" strokeWidth="12" strokeLinecap="round"
@@ -150,7 +150,7 @@ export default function Dashboard() {
             )}
           </div>
           <div className="mt-2 flex shrink-0 items-baseline gap-3">
-            <p className="text-5xl font-extrabold">{money(summary.netPnl)}</p>
+           <p className="text-6xl font-black leading-none tracking-tight 2xl:text-7xl">{money(summary.netPnl)}</p>
             <p className="text-sm opacity-80">
               {summary.tradingDays} trading {summary.tradingDays === 1 ? "day" : "days"}
             </p>
@@ -192,7 +192,7 @@ export default function Dashboard() {
         <section className={`${card} flex min-h-0 flex-col bg-white`}>
           <h2 className="mb-3 shrink-0 text-3xl font-extrabold">{monthDate.toFormat("LLLL")}</h2>
           <div className="min-h-0 flex-1">
-            <MonthGrid month={month} days={days} todayDay={todayDay} fill />
+           <MonthGrid month={month} days={days} todayDay={todayDay} fill={!!height} />
           </div>
         </section>
 
@@ -216,21 +216,21 @@ export default function Dashboard() {
       const strategy = names[t.strategy_id] ?? "-";
       return (
         <div
-          key={t.id}
-          className={`${ROW} h-14 shrink-0 border-b-2 border-dashed border-ink/15 text-base 2xl:text-lg`}
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <b>{t.pair}</b>
-            <span className={dirPill(t.direction)}>{t.direction}</span>
-          </div>
-          <span title={strategy} className="min-w-0 truncate text-ink/60">{strategy}</span>
-          <TrendMini direction={t.direction} />
-          <span className={`text-right font-bold tabular-nums ${tone(pnl)}`}>{fmtR(t.result_r)}</span>
-          <span className={`text-right font-bold tabular-nums ${tone(pnl)}`}>{money(pnl)}</span>
-          <span className={`rounded-full px-2.5 py-1 text-center text-sm font-bold ${t.followed_strategy ? "bg-lilac" : "bg-sun"}`}>
-            {t.followed_strategy ? "Followed" : "Skipped"}
-          </span>
-        </div>
+  key={t.id}
+  className={`${ROW} h-14 shrink-0 border-b-2 border-dashed border-ink/15 text-sm md:text-base 2xl:text-lg`}
+>
+  <div className="flex min-w-0 items-center gap-2">
+    <b>{t.pair}</b>
+    <span className={dirPill(t.direction)}>{t.direction}</span>
+  </div>
+  <span title={strategy} className="hidden min-w-0 truncate text-ink/60 md:block">{strategy}</span>
+  <span className="hidden md:block"><TrendMini direction={t.direction} /></span>
+  <span className={`text-right font-bold tabular-nums ${tone(pnl)}`}>{fmtR(t.result_r)}</span>
+  <span className={`text-right font-bold tabular-nums ${tone(pnl)}`}>{money(pnl)}</span>
+  <span className={`hidden rounded-full px-2.5 py-1 text-center text-sm font-bold sm:block ${t.followed_strategy ? "bg-lilac" : "bg-sun"}`}>
+    {t.followed_strategy ? "Followed" : "Skipped"}
+  </span>
+</div>
       );
     })}
     {trades.length > 0 && trades.length < 5 && (

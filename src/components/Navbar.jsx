@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "./Avatar";
+import Logo from "./Logo";
 import LogoutModal from "./popups/LogoutModal";
 
 const tabs = [
@@ -12,7 +13,7 @@ const tabs = [
 ];
 
 export default function Navbar() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -43,12 +44,12 @@ export default function Navbar() {
   }, [measure]);
 
   return (
-    <header className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-4 px-4 py-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
-      <Link to="/" className="text-3xl font-extrabold">
-        trade <span className="rounded-xl bg-sun px-2.5">notebook</span>
+    <header className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-3 px-4 py-3 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-8 lg:py-4">
+      <Link to="/" className="order-1 whitespace-nowrap">
+        <Logo className="text-2xl sm:text-3xl" />
       </Link>
 
-      <nav className="relative flex rounded-full border-2 border-ink bg-white p-1.5">
+      <nav className="relative order-3 flex w-full rounded-full border-2 border-ink bg-white p-1.5 lg:order-2 lg:w-auto">
         {pill && (
           <span
             className={`absolute bottom-1.5 top-1.5 rounded-full bg-ink ${animate ? "transition-all duration-300 ease-out" : ""}`}
@@ -60,7 +61,7 @@ export default function Navbar() {
             key={to}
             to={to}
             ref={(el) => (refs.current[i] = el)}
-            className={`relative z-10 rounded-full px-5 py-2 text-[15px] font-bold transition-colors duration-300 ${
+            className={`relative z-10 flex-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-sm font-bold transition-colors duration-300 sm:px-5 sm:text-[15px] lg:flex-none ${
               i === active ? "text-white" : "text-ink hover:text-brand"
             }`}
           >
@@ -69,15 +70,15 @@ export default function Navbar() {
         ))}
       </nav>
 
-      <div className="relative flex items-center gap-3 md:justify-self-end">
+      <div className="relative order-2 flex items-center gap-2 sm:gap-3 lg:order-3 lg:justify-self-end">
         <Link
           to="/trades/new"
-          className="rounded-full border-2 border-ink bg-brand px-6 py-2.5 text-[15px] font-bold text-white shadow-[0_3px_0_#14141f] transition hover:-translate-y-0.5"
+          className="whitespace-nowrap rounded-full border-2 border-ink bg-brand px-4 py-2 text-sm font-bold text-white shadow-[0_3px_0_#14141f] transition hover:-translate-y-0.5 sm:px-6 sm:py-2.5 sm:text-[15px]"
         >
-          + Log a trade
+          + Log<span className="hidden sm:inline"> a trade</span>
         </Link>
         <button onClick={() => setMenu(!menu)} className="rounded-full">
-          <Avatar user={user} size={46} />
+          <Avatar user={user} size={44} />
         </button>
 
         {menu && (
