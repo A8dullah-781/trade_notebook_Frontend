@@ -1,10 +1,28 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import { dayNum } from "./MonthGrid";
 import { money } from "../utils/format";
 
-const W = 640, H = 210, PL = 50, PR = 14, PT = 16, PB = 26;
-
 export default function PnlChart({ month, days, lastDay }) {
+  const ref = useRef(null);
+  const [size, setSize] = useState({ w: 640, h: 220 });
+
+  // the chart is drawn at the real size of its box, so it fills it on any screen
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect;
+      if (width > 0 && height > 0) setSize({ w: Math.floor(width), h: Math.floor(height) });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const { w: W, h: H } = size;
+  const fs = Math.min(14, Math.max(10, W / 55)); // label size grows a little on big screens
+  const PL = fs * 5.2, PR = 16, PT = 16, PB = fs * 2.4;
+
   const total = DateTime.fromISO(`${month}-01`).daysInMonth;
   const byDay = Object.fromEntries(days.map((d) => [dayNum(d), Number(d.total)]));
   const end = Math.min(lastDay, total);
@@ -33,47 +51,48 @@ export default function PnlChart({ month, days, lastDay }) {
   const area = `${pts[0][0]},${zeroY} ${line} ${pts[pts.length - 1][0]},${zeroY}`;
   const last = series[series.length - 1];
 
+  const allDays = Array.from({ length: total }, (_, i) => i + 1);
   const levels = [...new Set([max, 0, min])];
-  const labelDays = Array.from({ length: total }, (_, i) => i + 1).filter((d) => d === 1 || d % 5 === 0);
+  const labelDays = allDays.filter((d) => d === 1 || d % 5 === 0);
 
   return (
     <>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 w-full">
-        {/* one vertical line per day */}
-        {Array.from({ length: total }, (_, i) => i + 1).map((d) => (
-          <line key={d} x1={x(d)} x2={x(d)} y1={PT} y2={H - PB} stroke="white" strokeOpacity="0.1" />
-        ))}
+      <div ref={ref} className="relative min-h-[10rem] w-full flex-1">
+        <svg width={W} height={H} className="absolute inset-0">
+          {allDays.map((d) => (
+            <line key={d} x1={x(d)} x2={x(d)} y1={PT} y2={H - PB} stroke="white" strokeOpacity="0.1" />
+          ))}
 
-        {/* horizontal levels with $ labels */}
-        {levels.map((v) => (
-          <g key={v}>
-            <line
-              x1={PL} x2={W - PR} y1={y(v)} y2={y(v)}
-              stroke="white" strokeOpacity={v === 0 ? 0.45 : 0.2} strokeDasharray={v === 0 ? "4 4" : "0"}
-            />
-            <text x={PL - 6} y={y(v) + 3} textAnchor="end" fontSize="10" fill="white" fillOpacity="0.75">
-              {money(v)}
+          {levels.map((v) => (
+            <g key={v}>
+              <line
+                x1={PL} x2={W - PR} y1={y(v)} y2={y(v)}
+                stroke="white" strokeOpacity={v === 0 ? 0.45 : 0.2} strokeDasharray={v === 0 ? "4 4" : "0"}
+              />
+              <text x={PL - 8} y={y(v) + fs / 3} textAnchor="end" fontSize={fs} fill="white" fillOpacity="0.8">
+                {money(v)}
+              </text>
+            </g>
+          ))}
+
+          {labelDays.map((d) => (
+            <text key={d} x={x(d)} y={H - PB / 3} textAnchor="middle" fontSize={fs} fill="white" fillOpacity="0.8">
+              {d}
             </text>
-          </g>
-        ))}
+          ))}
 
-        {labelDays.map((d) => (
-          <text key={d} x={x(d)} y={H - 8} textAnchor="middle" fontSize="10" fill="white" fillOpacity="0.75">
-            {d}
-          </text>
-        ))}
+          <polygon points={area} fill="white" fillOpacity="0.08" />
+          <polyline points={line} fill="none" stroke="#ffe27a" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" />
 
-        <polygon points={area} fill="white" fillOpacity="0.08" />
-        <polyline points={line} fill="none" stroke="#ffe27a" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" />
-
-        {series.filter((p) => p.traded).map((p) => (
-          <circle key={p.day} cx={x(p.day)} cy={y(p.value)} r="4.5" fill="#ffe27a">
-            <title>{`Day ${p.day}: ${money(p.value)}`}</title>
-          </circle>
-        ))}
-        <circle cx={x(last.day)} cy={y(last.value)} r="7" fill="#ffe27a" stroke="#14141f" strokeWidth="2" />
-      </svg>
-      {days.length === 0 && <p className="text-sm opacity-70">No trades this month yet.</p>}
+          {series.filter((p) => p.traded).map((p) => (
+            <circle key={p.day} cx={x(p.day)} cy={y(p.value)} r="4.5" fill="#ffe27a">
+              <title>{`Day ${p.day}: ${money(p.value)}`}</title>
+            </circle>
+          ))}
+          <circle cx={x(last.day)} cy={y(last.value)} r="7" fill="#ffe27a" stroke="#14141f" strokeWidth="2" />
+        </svg>
+      </div>
+      {days.length === 0 && <p className="shrink-0 text-sm opacity-70">No trades this month yet.</p>}
     </>
   );
 }

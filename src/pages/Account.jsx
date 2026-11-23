@@ -2,18 +2,19 @@ import { useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
 import { useAuth } from "../context/AuthContext";
 import { setToken } from "../api/client";
-import {
-  getMeApi, updateMeApi, uploadAvatarApi, deleteAvatarApi,
-  changeEmailApi, changePasswordApi, deleteAccountApi,
-} from "../api/me";
-import { forgotApi } from "../api/auth";
+import { getMeApi, updateMeApi, deleteAvatarApi, changeEmailApi, changePasswordApi, deleteAccountApi } from "../api/me";
+import { forgotApi, resendApi } from "../api/auth";
 import Avatar from "../components/Avatar";
 import TimezonePicker from "../components/TimezonePicker";
 import Modal from "../components/ui/Modal";
 import Field from "../components/ui/Field";
 import Button from "../components/ui/Button";
+import PopupButton from "../components/ui/PopupButton";
+import ChangePhotoModal from "../components/popups/ChangePhotoModal";
+import ChangeEmailModal from "../components/popups/ChangeEmailModal";
+import LinkSentModal from "../components/popups/LinkSentModal";
+import LogoutModal from "../components/popups/LogoutModal";
 
-const MAX_IMG = 5 * 1024 * 1024;
 const card = "mb-6 max-w-xl rounded-3xl border-2 border-ink bg-white p-6";
 const msgCls = (ok) => `mb-3 text-sm font-bold ${ok ? "text-green-800" : "text-red-700"}`;
 
@@ -29,22 +30,23 @@ export default function Account() {
   const [name, setName] = useState(user.name);
   const [tz, setTz] = useState(user.timezone);
   const [pNote, setPNote] = useState(null);
+  const [photoNote, setPhotoNote] = useState(null);
   const [photoBusy, setPhotoBusy] = useState(false);
 
   // email
-  const [newEmail, setNewEmail] = useState("");
-  const [emailPw, setEmailPw] = useState("");
-  const [eNote, setENote] = useState(null);
-  const [sentTo, setSentTo] = useState("");
+  const [vNote, setVNote] = useState(null);
 
   // password
   const [pw, setPw] = useState({ cur: "", next: "", again: "" });
   const [wNote, setWNote] = useState(null);
   const [resetSent, setResetSent] = useState(false);
 
-  // modals
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  // popups
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [pending, setPending] = useState(null); // { email, password } after a change-email link was sent
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [delPw, setDelPw] = useState("");
   const [dNote, setDNote] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -66,46 +68,28 @@ export default function Account() {
     }
   };
 
-  const pickPhoto = async (file) => {
-    if (!file) return;
-    if (!["image/png", "image/jpeg"].includes(file.type)) return setPNote({ text: "Photo must be PNG or JPG" });
-    if (file.size > MAX_IMG) return setPNote({ text: "Photo must be 5 MB or less" });
-    setPNote(null);
-    setPhotoBusy(true);
-    try {
-      await uploadAvatarApi(file);
-      await refresh();
-    } catch (err) {
-      setPNote({ text: err.message });
-    } finally {
-      setPhotoBusy(false);
-    }
-  };
-
   const removePhoto = async () => {
-    setPNote(null);
+    setPhotoNote(null);
     setPhotoBusy(true);
     try {
       await deleteAvatarApi();
       await refresh();
+      setUser((u) => ({ ...u, avatar_url: null }));
     } catch (err) {
-      setPNote({ text: err.message });
+      setPhotoNote({ text: err.message });
     } finally {
       setPhotoBusy(false);
     }
   };
 
-  const changeEmail = async (e) => {
-    e.preventDefault();
-    setENote(null);
+  const sendVerify = async () => {
+    setVNote(null);
     setBusy(true);
     try {
-      await changeEmailApi(newEmail.trim(), emailPw);
-      setSentTo(newEmail.trim());
-      setNewEmail("");
-      setEmailPw("");
+      await resendApi(user.email);
+      setVNote({ ok: true, text: `Verification link sent to ${user.email}. Check your inbox.` });
     } catch (err) {
-      setENote({ text: err.message });
+      setVNote({ text: err.message });
     } finally {
       setBusy(false);
     }
@@ -161,23 +145,23 @@ export default function Account() {
         <h2 className="mb-4 text-xl font-extrabold">Profile</h2>
         <div className="mb-4 flex items-center gap-4">
           <Avatar user={user} size={72} />
-          <div>
+          <div className="min-w-0">
             <div className="flex gap-2">
-              <label className="cursor-pointer rounded-full border-2 border-ink bg-sun px-4 py-2 text-sm font-bold">
-                {photoBusy ? "Uploading..." : "Change photo"}
-                <input type="file" accept="image/png,image/jpeg" hidden disabled={photoBusy} onChange={(e) => pickPhoto(e.target.files[0])} />
-              </label>
+              <button type="button" onClick={() => setPhotoOpen(true)} className="rounded-full border-2 border-ink bg-sun px-4 py-2 text-sm font-bold">
+                Change photo
+              </button>
               {user.avatar_url && (
                 <button type="button" onClick={removePhoto} disabled={photoBusy} className="rounded-full border-2 border-ink px-4 py-2 text-sm font-bold">
-                  Remove
+                  {photoBusy ? "Removing..." : "Remove"}
                 </button>
               )}
             </div>
             <p className="mt-1 text-xs text-ink/50">PNG or JPG, up to 5 MB</p>
+            <Note n={photoNote} />
           </div>
         </div>
 
-        <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+        <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required />
         <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-ink/60">Timezone</span>
         <TimezonePicker value={tz} onChange={setTz} />
         <p className="mb-4 mt-2 text-xs text-ink/50">
@@ -188,26 +172,24 @@ export default function Account() {
       </form>
 
       {/* Email */}
-      <form onSubmit={changeEmail} className={card}>
+      <section className={card}>
         <h2 className="text-xl font-extrabold">Email</h2>
         <p className="mb-4 text-sm text-ink/60">
           Current email: <b>{user.email}</b>{" "}
           {!user.email_verified && <span className="rounded-full bg-sun px-2 py-0.5 text-xs font-bold">Not verified</span>}
         </p>
         {!user.email_verified ? (
-          <p className="text-sm text-ink/60">Verify your email first. Then you can change it here.</p>
+          <>
+            <p className="mb-3 text-sm text-ink/60">Verify your email first. Then you can change it here.</p>
+            <Note n={vNote} />
+            <PopupButton type="button" onClick={sendVerify} disabled={busy}>Send verification link</PopupButton>
+          </>
         ) : !user.has_password ? (
           <p className="text-sm text-ink/60">This account signs in with Google, so the email can't be changed here.</p>
         ) : (
-          <>
-            <Field label="New email" type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="new@email.com" required />
-            <Field label="Current password" type="password" value={emailPw} onChange={(e) => setEmailPw(e.target.value)} placeholder="Your password" required />
-            <p className="-mt-2 mb-4 text-xs text-ink/50">We ask for it so nobody else can change your email.</p>
-            <Note n={eNote} />
-            <Button disabled={busy}>Update email</Button>
-          </>
+          <PopupButton type="button" onClick={() => setEmailOpen(true)}>Change email</PopupButton>
         )}
-      </form>
+      </section>
 
       {/* Password */}
       <form onSubmit={changePassword} className={card}>
@@ -255,26 +237,28 @@ export default function Account() {
         </button>
       </div>
 
-      {sentTo && (
-        <Modal onClose={() => setSentTo("")}>
-          <h2 className="text-2xl font-extrabold">Check your inbox</h2>
-          <p className="my-3 text-ink/60">
-            We sent a link to <b>{sentTo}</b>. It expires in 24 hours. Your email changes only after you click it.
-          </p>
-          <Button onClick={() => setSentTo("")}>Done</Button>
-        </Modal>
+      {/* Popups */}
+      {photoOpen && <ChangePhotoModal onClose={() => setPhotoOpen(false)} />}
+
+      {emailOpen && (
+        <ChangeEmailModal
+          onClose={() => setEmailOpen(false)}
+          onSent={(email, password) => {
+            setEmailOpen(false);
+            setPending({ email, password });
+          }}
+        />
       )}
 
-      {confirmLogout && (
-        <Modal onClose={() => setConfirmLogout(false)}>
-          <h2 className="text-2xl font-extrabold">Log out?</h2>
-          <p className="my-3 text-ink/60">You will need your email and password to get back in.</p>
-          <div className="flex gap-3">
-            <Button variant="ghost" onClick={() => setConfirmLogout(false)}>Stay logged in</Button>
-            <Button className="!bg-blush" onClick={logout}>Log out</Button>
-          </div>
-        </Modal>
+      {pending && (
+        <LinkSentModal
+          email={pending.email}
+          onResend={() => changeEmailApi(pending.email, pending.password)}
+          onDone={() => setPending(null)}
+        />
       )}
+
+      {confirmLogout && <LogoutModal onClose={() => setConfirmLogout(false)} />}
 
       {confirmDelete && (
         <Modal onClose={() => !busy && setConfirmDelete(false)}>
@@ -290,11 +274,11 @@ export default function Account() {
           )}
           <Note n={dNote} />
           <div className="flex gap-3">
-            <Button variant="ghost" onClick={() => setConfirmDelete(false)} disabled={busy}>Cancel</Button>
+            <PopupButton variant="ghost" onClick={() => setConfirmDelete(false)} disabled={busy}>Cancel</PopupButton>
             {user.has_password && (
-              <Button className="!bg-blush" disabled={busy || !delPw} onClick={() => removeAccount({ currentPassword: delPw })}>
+              <PopupButton variant="danger" disabled={busy || !delPw} onClick={() => removeAccount({ currentPassword: delPw })}>
                 {busy ? "Deleting..." : "Delete account"}
-              </Button>
+              </PopupButton>
             )}
           </div>
         </Modal>

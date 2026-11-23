@@ -12,10 +12,21 @@
   --color-mist: #f3f4fa;
 }
 
+/* overall size: everything in rem scales from this. Try 13px for smaller, 15px for bigger */
+html {
+  font-size: 14px;
+}
+
 body {
   background: var(--color-mist);
   color: var(--color-ink);
 }
+
+/* darker grey text (these override the light text-ink/NN shades used across the app) */
+.text-ink\/70 { color: #333344; }
+.text-ink\/60 { color: #444456; }
+.text-ink\/50 { color: #55556a; }
+.text-ink\/40 { color: #666679; }
 
 /* slim rounded scrollbars everywhere, no arrows */
 * {
@@ -46,4 +57,13 @@ body {
 
 textarea {
   resize: none;
+}
+
+
+/* short screens (small laptops): scale everything down a bit more */
+@media (max-height: 820px) {
+  html { font-size: 13px; }
+}
+@media (max-height: 700px) {
+  html { font-size: 12px; }
 }

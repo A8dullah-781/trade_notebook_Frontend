@@ -28,9 +28,10 @@ export default function Auth({ mode }) {
       if (isSignup) {
         const data = await signupApi({ ...form, timezone: browserTimezone() });
         if (data?.token) {
-          await login(data.token);
-          navigate("/");
-        } else {
+  try { sessionStorage.setItem("justSignedUp", "1"); } catch { /* ignore */ }
+  await login(data.token);
+  navigate("/");
+} else {
           navigate("/login");
         }
       } else {

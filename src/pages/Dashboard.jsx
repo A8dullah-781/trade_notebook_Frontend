@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { DateTime } from "luxon";
 import { useAuth } from "../context/AuthContext";
 import { getSummaryApi, getCalendarApi } from "../api/dashboard";
+import { getTradesApi } from "../api/trades";
 import { getStrategiesApi } from "../api/strategies";
 import { money, fmtR } from "../utils/format";
 import MonthGrid from "../components/MonthGrid";
@@ -9,22 +11,26 @@ import PnlChart from "../components/PnlChart";
 import TrendMini from "../components/TrendMini";
 import { dirPill } from "../components/TradeCard";
 
-const card = "min-w-0 rounded-3xl border-2 border-ink p-5";
+const card = "min-w-0 rounded-3xl border-2 border-ink p-4";
 const tone = (n) => (n > 0 ? "text-green-800" : n < 0 ? "text-red-800" : "");
+const LATEST = 12;
 
-// the backend might name a field in snake_case or camelCase: take the first one that exists
-const pick = (o, ...keys) => {
-  for (const k of keys) if (o[k] !== undefined && o[k] !== null) return o[k];
-  return null;
-};
+// same column widths on every Latest trades row: pair | strategy | trend | R | P&L | badge
+const ROW =
+  "grid grid-cols-[minmax(8rem,10.5rem)_minmax(0,1fr)_3.5rem_4.5rem_7rem_6.5rem] items-center gap-3";
 
+// newest exit time first, newest id first when times are equal
+const newestFirst = (a, b) =>
+  new Date(b.exit_time) - new Date(a.exit_time) || Number(b.id) - Number(a.id);
+
+// compact stat: title on the left, value on the right, one line
 function Stat({ title, value, sub, bg }) {
   return (
-    <div className={`${card} ${bg}`}>
-      <p className="text-xs font-bold uppercase text-ink/70">{title}</p>
-      <p className="mt-2 text-4xl font-extrabold">
+    <div className={`${card} ${bg} flex items-center justify-between gap-3 !py-1.5`}>
+      <p className="text-xs font-extrabold uppercase tracking-wide text-ink/70 2xl:text-sm">{title}</p>
+      <p className="min-w-0 truncate text-3xl font-extrabold leading-none 2xl:text-4xl">
         {value}
-        {sub && <span className="ml-1 text-lg opacity-60">{sub}</span>}
+        {sub && <span className="ml-1 text-[0.45em] opacity-60">{sub}</span>}
       </p>
     </div>
   );
@@ -34,7 +40,7 @@ function Donut({ score }) {
   const r = 52, c = 2 * Math.PI * r;
   const pct = score ?? 0;
   return (
-    <svg viewBox="0 0 120 120" className="h-28 w-28 shrink-0">
+    <svg viewBox="0 0 120 120" className="aspect-square h-full max-h-44">
       <circle cx="60" cy="60" r={r} fill="none" stroke="#eef0f8" strokeWidth="12" />
       <circle
         cx="60" cy="60" r={r} fill="none" stroke="#4f31e0" strokeWidth="12" strokeLinecap="round"
@@ -54,14 +60,40 @@ export default function Dashboard() {
   const [month, setMonth] = useState(nowMonth);
   const [summary, setSummary] = useState(null);
   const [days, setDays] = useState([]);
+  const [latest, setLatest] = useState(null);
   const [strategies, setStrategies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [height, setHeight] = useState(null);
+  const wrapRef = useRef(null);
 
   const names = useMemo(() => Object.fromEntries(strategies.map((s) => [s.id, s.name])), [strategies]);
 
+  // on large screens the dashboard fills the free height below the navbar (never less than 560px)
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = wrapRef.current;
+      if (!el) return;
+      if (window.innerWidth < 1024) return setHeight(null);
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      setHeight(Math.max(window.innerHeight - top - 24, 560));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    const ro = new ResizeObserver(fit); // also reacts when the verify banner is closed
+    ro.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", fit);
+      ro.disconnect();
+    };
+  }, [summary]);
+
   useEffect(() => {
     getStrategiesApi().then(setStrategies).catch(() => {});
+    // latest trades don't depend on the month
+    getTradesApi({ page: 1 })
+      .then((d) => setLatest([...d.trades].sort(newestFirst).slice(0, LATEST)))
+      .catch(() => setLatest([]));
   }, []);
 
   useEffect(() => {
@@ -94,19 +126,21 @@ export default function Dashboard() {
   if (!summary) return <p className="text-ink/60">Loading...</p>;
 
   const d = summary.discipline;
+  const trades = latest ?? [];
 
   return (
-    <div className={loading ? "opacity-60 transition" : "transition"}>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className={`${card} bg-brand text-white shadow-[6px_6px_0_#14141f]`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+    <div ref={wrapRef} style={height ? { height } : undefined} className={loading ? "opacity-60 transition" : "transition"}>
+      <div className="grid h-full grid-cols-1 gap-4 lg:grid-cols-2 lg:grid-rows-[minmax(0,5fr)_minmax(0,6fr)]">
+        {/* top left: net P&L + chart */}
+        <section className={`${card} flex flex-col bg-brand text-white shadow-[6px_6px_0_#14141f]`}>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <button onClick={() => shift(-1)} className="grid h-9 w-9 place-items-center rounded-full border-2 border-white font-bold">‹</button>
+              <button onClick={() => shift(-1)} className="grid h-8 w-8 place-items-center rounded-full border-2 border-white font-bold">‹</button>
               <span className="text-sm font-bold uppercase tracking-wide">{monthName} net P&L</span>
               <button
                 onClick={() => shift(1)}
                 disabled={month >= nowMonth}
-                className="grid h-9 w-9 place-items-center rounded-full border-2 border-white font-bold disabled:opacity-30"
+                className="grid h-8 w-8 place-items-center rounded-full border-2 border-white font-bold disabled:opacity-30"
               >
                 ›
               </button>
@@ -115,70 +149,100 @@ export default function Dashboard() {
               <span className="rotate-2 rounded-lg border-2 border-ink bg-sun px-3 py-1 text-xs font-bold text-ink">{bestLabel}</span>
             )}
           </div>
-          <p className="mt-3 text-6xl font-extrabold">{money(summary.netPnl)}</p>
-          <p className="mt-1 text-sm opacity-80">
-            {summary.tradingDays} trading {summary.tradingDays === 1 ? "day" : "days"}
-          </p>
-          <PnlChart month={month} days={days} lastDay={lastDay} />
+          <div className="mt-2 flex shrink-0 items-baseline gap-3">
+            <p className="text-5xl font-extrabold">{money(summary.netPnl)}</p>
+            <p className="text-sm opacity-80">
+              {summary.tradingDays} trading {summary.tradingDays === 1 ? "day" : "days"}
+            </p>
+          </div>
+          <div className="mt-2 flex min-h-0 flex-1 flex-col">
+            <PnlChart month={month} days={days} lastDay={lastDay} />
+          </div>
         </section>
 
-        <div className="grid min-w-0 grid-cols-2 gap-5">
-          <Stat title="Win days" value={summary.winDays} sub={`/ ${summary.tradingDays}`} bg="bg-mint" />
-          <Stat title="Profit factor" value={summary.profitFactor == null ? "N/A" : Number(summary.profitFactor).toFixed(2)} bg="bg-sun" />
-          <Stat title="Avg R" value={fmtR(summary.avgR)} bg="bg-lilac" />
-          <Stat title="Max drawdown" value={money(summary.maxDrawdown)} bg="bg-blush" />
-        </div>
-
-        <section className={`${card} bg-white`}>
-          <h2 className="mb-4 text-xl font-extrabold">{monthDate.toFormat("LLLL")}</h2>
-          <MonthGrid month={month} days={days} todayDay={todayDay} />
-        </section>
-
-        <div className="grid min-w-0 grid-cols-1 gap-5">
-          <section className={`${card} flex items-center gap-5 bg-white`}>
-            <Donut score={d.score} />
-            <div className="min-w-0 flex-1">
-              <h2 className="text-xl font-extrabold">Discipline score</h2>
-              <div className="mt-2 flex justify-between gap-2 text-sm">
+        {/* top right: discipline score on the left, the four stats stacked on the right */}
+        <div className="grid min-h-0 min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+          <section className={`${card} flex min-h-0 flex-col bg-white`}>
+            <h2 className="shrink-0 text-lg font-extrabold 2xl:text-xl">Discipline score</h2>
+            <div className="grid min-h-0 flex-1 place-items-center py-1">
+              <Donut score={d.score} />
+            </div>
+            <div className="shrink-0 space-y-1 text-sm">
+              <div className="flex justify-between gap-2">
                 <span>P&L when strategy followed</span>
                 <b className={tone(d.followedPnl)}>{money(d.followedPnl)}</b>
               </div>
-              <div className="flex justify-between gap-2 text-sm">
+              <div className="flex justify-between gap-2">
                 <span>P&L when strategy skipped</span>
                 <b className={tone(d.skippedPnl)}>{money(d.skippedPnl)}</b>
               </div>
-              <p className="mt-2 text-xs text-ink/50">{d.followedTrades} of {d.totalTrades} trades followed</p>
+              <p className="pt-1 text-xs text-ink/50">{d.followedTrades} of {d.totalTrades} trades followed</p>
             </div>
           </section>
 
-          <section className={`${card} bg-white`}>
-            <h2 className="mb-3 text-xl font-extrabold">Latest trades</h2>
-            {summary.latestTrades.length === 0 && <p className="text-sm text-ink/60">No trades yet.</p>}
-            {summary.latestTrades.map((t, i) => {
-              const pnl = Number(pick(t, "pnl_amount", "pnlAmount", "pnl"));
-              const r = pick(t, "result_r", "resultR", "r");
-              const followed = pick(t, "followed_strategy", "followedStrategy", "followed");
-              const strategy =
-                pick(t, "strategy_name", "strategyName", "strategy") ?? names[pick(t, "strategy_id", "strategyId")] ?? "-";
-              return (
-                <div key={t.id ?? i} className="flex items-center gap-3 border-b-2 border-dashed border-ink/15 py-2 text-sm last:border-0">
-                  <div className="flex shrink-0 items-center gap-2">
-                    <b>{t.pair}</b>
-                    <span className={dirPill(t.direction)}>{t.direction}</span>
-                  </div>
-                  <span title={strategy} className="min-w-0 flex-1 truncate text-ink/60">{strategy}</span>
-                  <TrendMini direction={t.direction} />
-                  <span className={`shrink-0 whitespace-nowrap font-bold ${tone(pnl)}`}>
-                    {fmtR(r)} · {money(pnl)}
-                  </span>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${followed ? "bg-lilac" : "bg-sun"}`}>
-                    {followed ? "Followed" : "Skipped"}
-                  </span>
-                </div>
-              );
-            })}
-          </section>
+          <div className="grid min-h-0 gap-3 lg:grid-rows-4">
+            <Stat title="Win days" value={summary.winDays} sub={`/ ${summary.tradingDays}`} bg="bg-mint" />
+            <Stat title="Profit factor" value={summary.profitFactor == null ? "N/A" : Number(summary.profitFactor).toFixed(2)} bg="bg-sun" />
+            <Stat title="Avg R" value={fmtR(summary.avgR)} bg="bg-lilac" />
+            <Stat title="Max drawdown" value={money(summary.maxDrawdown)} bg="bg-blush" />
+          </div>
         </div>
+
+        {/* bottom left: calendar */}
+        <section className={`${card} flex min-h-0 flex-col bg-white`}>
+          <h2 className="mb-3 shrink-0 text-3xl font-extrabold">{monthDate.toFormat("LLLL")}</h2>
+          <div className="min-h-0 flex-1">
+            <MonthGrid month={month} days={days} todayDay={todayDay} fill />
+          </div>
+        </section>
+
+        {/* bottom right: latest trades, fixed row height, as many rows as fit, the rest scrolls */}
+        {/* bottom right: latest trades, fixed row height, as many rows as fit, the rest scrolls */}
+<section className={`${card} flex min-h-0 flex-col bg-white`}>
+  <div className="mb-3 flex shrink-0 items-center justify-between">
+    <h2 className="text-2xl font-extrabold">Latest trades</h2>
+    <Link
+      to="/trades"
+      className="rounded-full border-2 border-ink bg-brand px-4 py-1.5 text-sm font-bold text-white shadow-[0_3px_0_#14141f] transition hover:-translate-y-0.5"
+    >
+      View all →
+    </Link>
+  </div>
+  <div className="min-h-0 flex-1 overflow-y-auto pr-1 pt-1">
+    {latest === null && <p className="text-sm text-ink/60">Loading...</p>}
+    {latest !== null && trades.length === 0 && <p className="text-sm text-ink/60">No trades yet.</p>}
+    {trades.map((t) => {
+      const pnl = Number(t.pnl_amount);
+      const strategy = names[t.strategy_id] ?? "-";
+      return (
+        <div
+          key={t.id}
+          className={`${ROW} h-14 shrink-0 border-b-2 border-dashed border-ink/15 text-base 2xl:text-lg`}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <b>{t.pair}</b>
+            <span className={dirPill(t.direction)}>{t.direction}</span>
+          </div>
+          <span title={strategy} className="min-w-0 truncate text-ink/60">{strategy}</span>
+          <TrendMini direction={t.direction} />
+          <span className={`text-right font-bold tabular-nums ${tone(pnl)}`}>{fmtR(t.result_r)}</span>
+          <span className={`text-right font-bold tabular-nums ${tone(pnl)}`}>{money(pnl)}</span>
+          <span className={`rounded-full px-2.5 py-1 text-center text-sm font-bold ${t.followed_strategy ? "bg-lilac" : "bg-sun"}`}>
+            {t.followed_strategy ? "Followed" : "Skipped"}
+          </span>
+        </div>
+      );
+    })}
+    {trades.length > 0 && trades.length < 5 && (
+      <Link
+        to="/trades/new"
+        className="mt-3 block rounded-2xl border-2 border-dashed border-ink/25 py-3 text-center font-bold text-ink/60 transition hover:border-ink hover:text-ink"
+      >
+        + Log another trade
+      </Link>
+    )}
+  </div>
+</section>
       </div>
     </div>
   );

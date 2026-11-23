@@ -1,53 +1,40 @@
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { resendApi } from "../api/auth";
 import Navbar from "./Navbar";
 import VerifyBanner from "./VerifyBanner";
-import Modal from "./ui/Modal";
-import Button from "./ui/Button";
+import VerifyLimitModal from "./popups/VerifyLimitModal";
+import VerifyEmailModal from "./popups/VerifyEmailModal";
 
 export default function Layout() {
   const { user } = useAuth();
-  const [popup, setPopup] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [limitPopup, setLimitPopup] = useState(false);
+  const [signupPopup, setSignupPopup] = useState(() => {
+    try { return sessionStorage.getItem("justSignedUp") === "1"; } catch { return false; }
+  });
 
+  // the 21st trade for an unverified account fires this event from the API client
   useEffect(() => {
-    const open = () => setPopup(true);
+    const open = () => setLimitPopup(true);
     window.addEventListener("auth:unverified", open);
     return () => window.removeEventListener("auth:unverified", open);
   }, []);
 
-  const resend = async () => {
-    try {
-      await resendApi(user.email);
-      setMsg("Link sent. Check your inbox.");
-    } catch (e) {
-      setMsg(e.message);
-    }
+  const closeSignup = () => {
+    try { sessionStorage.removeItem("justSignedUp"); } catch { /* ignore */ }
+    setSignupPopup(false);
   };
 
   return (
     <>
       <VerifyBanner />
       <Navbar />
-      <main className="mx-auto max-w-6xl p-4 md:p-8">
+      <main className="mx-auto max-w-[90rem] p-4 md:p-8">
         <Outlet />
       </main>
 
-      {popup && (
-        <Modal onClose={() => setPopup(false)}>
-          <h2 className="text-2xl font-extrabold">Verify to keep logging</h2>
-          <p className="my-3 text-ink/60">
-            You have logged 20 trades. Verify your email to add more. Your trades are kept.
-          </p>
-          {msg && <p className="mb-3 text-sm font-bold">{msg}</p>}
-          <div className="flex gap-3">
-            <Button variant="ghost" onClick={() => { setPopup(false); setMsg(""); }}>Later</Button>
-            <Button onClick={resend}>Resend link</Button>
-          </div>
-        </Modal>
-      )}
+      {limitPopup && <VerifyLimitModal onClose={() => setLimitPopup(false)} />}
+      {signupPopup && !user.email_verified && <VerifyEmailModal onClose={closeSignup} />}
     </>
   );
 }
