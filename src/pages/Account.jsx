@@ -156,7 +156,7 @@ export default function Account() {
                 </button>
               )}
             </div>
-            <p className="mt-1 text-xs text-ink/50">PNG or JPG, up to 5 MB</p>
+            <p className="mt-1 text-xs text-ink/50">PNG or JPG, up to 4 MB</p>
             <Note n={photoNote} />
           </div>
         </div>
