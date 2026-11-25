@@ -32,7 +32,7 @@ export default function GoogleButton({ onCredential, onError }) {
       </div>
 
       {/* the real Google button, invisible, on top: it catches the click */}
-      <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full opacity-0">
+      <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full opacity-[0.01]">
         <div style={{ width: w, transform: "scaleY(1.4)" }}>
           <GoogleLogin onSuccess={(r) => onCredential(r.credential)} onError={onError} width={w} size="large" />
         </div>
